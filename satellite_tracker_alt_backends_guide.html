@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Tracker — Alternative Backends Guide</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg:     #09090d;
+  --bg2:    #0e0e16;
+  --bg3:    #13131e;
+  --panel:  #111119;
+  --border: rgba(160,130,255,0.1);
+  --border2:rgba(160,130,255,0.25);
+  --text:   #ddd8f5;
+  --muted:  #6a6090;
+  --hint:   #312c50;
+  --accent: #a082ff;
+  --green:  #56d98e;
+  --amber:  #f5c662;
+  --red:    #f07070;
+  --teal:   #4ecdc4;
+  --pink:   #f06292;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
+body {
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Rajdhani',sans-serif;
+  font-size:16px;
+  line-height:1.65;
+}
+
+body::before {
+  content:'';
+  position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(160,130,255,0.012) 3px,rgba(160,130,255,0.012) 4px);
+  pointer-events:none;z-index:999;
+}
+
+/* ── HEADER ── */
+header {
+  background: linear-gradient(135deg, #0e0a1a 0%, #090912 60%, #0d0d18 100%);
+  border-bottom: 1px solid var(--border2);
+  padding: 40px 52px 36px;
+  position: relative;
+  overflow: hidden;
+}
+header::before {
+  content:'';
+  position:absolute;
+  top:-80px;right:-80px;
+  width:320px;height:320px;
+  background:radial-gradient(circle, rgba(160,130,255,0.07) 0%, transparent 70%);
+  pointer-events:none;
+}
+header::after {
+  content:'';
+  position:absolute;
+  bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  opacity:.35;
+}
+
+.h-inner { max-width:880px;margin:0 auto;display:flex;gap:22px;align-items:flex-start; }
+
+.h-badge {
+  flex-shrink:0;
+  background:rgba(160,130,255,0.06);
+  border:1px solid var(--border2);
+  border-radius:6px;
+  width:54px;height:54px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;
+}
+
+.h-text h1 {
+  font-size:22px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:4px;
+}
+.h-text .sub {
+  font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);
+  letter-spacing:.1em;margin-bottom:10px;
+}
+.h-text p {
+  font-size:15px;color:var(--muted);font-weight:500;max-width:620px;line-height:1.6;
+}
+
+/* ── MAIN ── */
+main { max-width:880px;margin:0 auto;padding:48px 52px 90px; }
+
+/* ── HOW IT WORKS ── */
+.how-grid {
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;
+  margin-bottom:44px;
+}
+@media(max-width:640px){ .how-grid{grid-template-columns:1fr;} }
+
+.how-card {
+  background:var(--bg3);border:1px solid var(--border);border-radius:5px;
+  padding:16px 18px;
+}
+.how-card .hc-icon { font-size:18px;margin-bottom:8px; }
+.how-card .hc-title { font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--accent);margin-bottom:5px; }
+.how-card p { font-size:13px;color:var(--muted);line-height:1.55; }
+
+/* ── OPTION TABS ── */
+.option-nav {
+  display:flex;gap:8px;margin-bottom:28px;flex-wrap:wrap;
+}
+.opt-btn {
+  font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:.08em;
+  text-transform:uppercase;padding:7px 14px;border-radius:4px;cursor:default;
+  border:1px solid var(--border2);background:var(--bg3);color:var(--muted);
+}
+.opt-btn.supabase { border-color:rgba(86,217,142,0.3);color:var(--green);background:rgba(86,217,142,0.05); }
+.opt-btn.ably     { border-color:rgba(240,98,146,0.3);color:var(--pink);background:rgba(240,98,146,0.05); }
+.opt-btn.pocketbase { border-color:rgba(78,205,196,0.3);color:var(--teal);background:rgba(78,205,196,0.05); }
+
+/* ── SECTION HEADER ── */
+.section-head {
+  display:flex;align-items:center;gap:14px;
+  margin-bottom:20px;margin-top:44px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+}
+.section-head:first-of-type { margin-top:0; }
+
+.s-num {
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  border:1px solid var(--border2);border-radius:3px;
+  padding:4px 9px;background:var(--bg3);color:var(--muted);
+  flex-shrink:0;
+}
+.s-num.g { border-color:rgba(86,217,142,0.35);color:var(--green);background:rgba(86,217,142,0.05); }
+.s-num.p { border-color:rgba(240,98,146,0.35);color:var(--pink);background:rgba(240,98,146,0.05); }
+.s-num.t { border-color:rgba(78,205,196,0.35);color:var(--teal);background:rgba(78,205,196,0.05); }
+
+.s-title { font-size:20px;font-weight:700;letter-spacing:.04em; }
+.s-title.g { color:var(--green); }
+.s-title.p { color:var(--pink); }
+.s-title.t { color:var(--teal); }
+
+.s-tag {
+  margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:10px;
+  color:var(--muted);border:1px solid var(--border);border-radius:3px;
+  padding:3px 8px;background:var(--bg3);white-space:nowrap;
+}
+
+/* ── STEP CARD ── */
+.step {
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:6px;margin-bottom:14px;overflow:hidden;
+}
+.step-head {
+  display:flex;align-items:center;gap:12px;
+  padding:13px 18px;border-bottom:1px solid var(--border);
+  background:rgba(160,130,255,0.025);
+}
+.step-n {
+  font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--accent);
+  border:1px solid rgba(160,130,255,0.25);border-radius:2px;
+  padding:2px 7px;background:rgba(160,130,255,0.04);flex-shrink:0;
+}
+.step-lbl { font-size:15px;font-weight:700;color:var(--text); }
+.step-body { padding:18px 22px; }
+.step-body p { font-size:14px;color:#a098c8;margin-bottom:12px;font-weight:500; }
+.step-body p:last-child { margin-bottom:0; }
+
+ol.steps { list-style:none;padding:0;counter-reset:s; }
+ol.steps li {
+  counter-increment:s;display:flex;gap:11px;
+  margin-bottom:9px;font-size:14px;color:#9890c0;
+  align-items:flex-start;font-weight:500;
+}
+ol.steps li::before {
+  content:counter(s);
+  font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);
+  border:1px solid var(--border2);border-radius:2px;
+  width:20px;height:20px;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;margin-top:1px;background:var(--bg3);
+}
+
+/* ── CODE BLOCK ── */
+.code-wrap { margin:14px 0; }
+.code-label {
+  font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--hint);
+  text-transform:uppercase;letter-spacing:.14em;margin-bottom:5px;
+}
+.code-block {
+  background:#06060b;border:1px solid rgba(160,130,255,0.18);
+  border-radius:4px;padding:14px 16px;
+  font-family:'Share Tech Mono',monospace;font-size:12px;
+  color:var(--accent);overflow-x:auto;line-height:1.75;
+  white-space:pre;
+}
+/* syntax colors */
+.code-block .cm { color:var(--hint); }       /* comment */
+.code-block .ck { color:#c678dd; }            /* keyword/key */
+.code-block .cs { color:var(--green); }       /* string */
+.code-block .cn { color:var(--amber); }       /* number/var */
+.code-block .cf { color:#61afef; }            /* function */
+.code-block .co { color:var(--teal); }        /* operator */
+.code-block .cx { color:var(--red); }         /* old/remove */
+.code-block .ca { color:var(--accent); }      /* new/add */
+
+code {
+  font-family:'Share Tech Mono',monospace;font-size:12px;
+  color:var(--amber);background:rgba(245,198,98,0.07);
+  border:1px solid rgba(245,198,98,0.15);border-radius:2px;padding:1px 5px;
+}
+
+/* ── CALLOUT ── */
+.callout {
+  border-radius:4px;padding:12px 15px;margin:12px 0;
+  font-size:13px;font-weight:500;display:flex;gap:10px;
+  align-items:flex-start;line-height:1.55;
+}
+.callout.tip    { background:rgba(160,130,255,0.05);border:1px solid rgba(160,130,255,0.2);color:#9080c0; }
+.callout.ok     { background:rgba(86,217,142,0.04); border:1px solid rgba(86,217,142,0.2); color:#5ca875; }
+.callout.warn   { background:rgba(245,198,98,0.05); border:1px solid rgba(245,198,98,0.2); color:#9a8050; }
+.callout.danger { background:rgba(240,112,112,0.05);border:1px solid rgba(240,112,112,0.2);color:#9a6060; }
+.ci { font-size:13px;flex-shrink:0;margin-top:1px; }
+
+/* ── COMPARE TABLE ── */
+.compare-table {
+  width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;
+}
+.compare-table th {
+  font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border2);
+  padding:8px 12px;text-align:left;background:var(--bg3);
+}
+.compare-table td {
+  padding:9px 12px;border-bottom:1px solid var(--border);
+  color:#9090b8;vertical-align:top;line-height:1.5;
+}
+.compare-table tr:last-child td { border-bottom:none; }
+.compare-table td:first-child { color:var(--text);font-weight:600; }
+.pip { display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle; }
+.pip.g { background:var(--green); }
+.pip.a { background:var(--amber); }
+.pip.r { background:var(--red); }
+
+/* divider */
+.divider {
+  border:none;border-top:1px solid var(--border);
+  margin:44px 0;
+}
+
+/* footer */
+footer {
+  border-top:1px solid var(--border);padding:24px 52px;
+  max-width:880px;margin:0 auto;
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+}
+footer span {
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  color:var(--hint);letter-spacing:.06em;
+}
+
+@media(max-width:640px){
+  header,main,footer{padding-left:20px;padding-right:20px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-inner">
+    <div class="h-badge">🛰</div>
+    <div class="h-text">
+      <h1>Alternative Backends Guide</h1>
+      <div class="sub">ORBITAL TRACKER // NO FIREBASE REQUIRED</div>
+      <p>Three drop-in replacements for the Firebase sync layer — Supabase, Ably, and PocketBase — each with full copy-paste code to swap into the HTML file.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- HOW THE SYNC LAYER WORKS -->
+  <div style="margin-bottom:10px">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--hint);letter-spacing:.18em;text-transform:uppercase;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border);">How the sync layer works</div>
+  </div>
+  <div class="how-grid">
+    <div class="how-card">
+      <div class="hc-icon">📦</div>
+      <div class="hc-title">What gets synced</div>
+      <p>All satellite positions, enemy tracks, move log, intel notes, turn counter, and rotation history are packed into a single JSON snapshot on every change.</p>
+    </div>
+    <div class="how-card">
+      <div class="hc-icon">💾</div>
+      <div class="hc-title">Where it's stored</div>
+      <p>One document/row in a cloud database. Every viewer subscribes to changes on that same record and re-renders when it updates.</p>
+    </div>
+    <div class="how-card">
+      <div class="hc-icon">🔁</div>
+      <div class="hc-title">What you're replacing</div>
+      <p>Three functions in the HTML: <code>initFirebase()</code>, <code>startRealtimeListener()</code>, and the cloud-write portion of <code>saveNow()</code>. Everything else stays the same.</p>
+    </div>
+  </div>
+
+  <!-- OPTIONS LEGEND -->
+  <div class="option-nav">
+    <div class="opt-btn supabase">Option A — Supabase</div>
+    <div class="opt-btn ably">Option B — Ably</div>
+    <div class="opt-btn pocketbase">Option C — PocketBase</div>
+  </div>
+
+  <!-- COMPARISON TABLE -->
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Option</th>
+        <th>Setup time</th>
+        <th>Free tier</th>
+        <th>Real-time push</th>
+        <th>Self-hosted?</th>
+        <th>Best for</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="pip g"></span>Supabase</td>
+        <td>~15 min</td>
+        <td>Generous (2 projects)</td>
+        <td>Yes (Postgres LISTEN)</td>
+        <td>Optional</td>
+        <td>Closest Firebase drop-in, familiar dashboard</td>
+      </tr>
+      <tr>
+        <td><span class="pip a"></span>Ably</td>
+        <td>~10 min</td>
+        <td>6M messages/mo</td>
+        <td>Yes (WebSockets)</td>
+        <td>No</td>
+        <td>Pure real-time push, no database to manage</td>
+      </tr>
+      <tr>
+        <td><span class="pip r"></span>PocketBase</td>
+        <td>~20 min</td>
+        <td>Free (you host it)</td>
+        <td>Yes (SSE)</td>
+        <td>Yes — required</td>
+        <td>Full control, no third-party accounts</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout tip">
+    <span class="ci">ℹ</span>
+    <span>All three options follow the same pattern: find the Firebase block in the HTML (search for <code>FIREBASE CONFIGURATION</code>), delete it, and paste in the replacement block. The rest of the file — all satellite logic, the map, the UI — is untouched.</span>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       OPTION A — SUPABASE
+  ════════════════════════════════════════════════════════════════════ -->
+  <div class="section-head">
+    <div class="s-num g">A</div>
+    <div class="s-title g">Supabase</div>
+    <div class="s-tag">supabase.com · free tier</div>
+  </div>
+
+  <div class="callout ok">
+    <span class="ci">✓</span>
+    <span><strong>Best choice if you want something that feels like Firebase.</strong> Supabase is an open-source Firebase alternative built on Postgres. It has a similar dashboard, a generous free tier, and its Realtime feature pushes database changes to all subscribers instantly — exactly what the tracker needs.</span>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">A-1</div><div class="step-lbl">Create a Supabase project</div></div>
+    <div class="step-body">
+      <ol class="steps">
+        <li>Go to <strong>supabase.com</strong>, sign up for a free account, and click <strong>New project</strong>.</li>
+        <li>Choose a name (e.g. <code>orbital-tracker</code>), set a database password (save it somewhere), pick the nearest region, and click <strong>Create new project</strong>. It takes about 60 seconds to spin up.</li>
+        <li>Once the project dashboard loads, click <strong>Project Settings</strong> (gear icon, bottom-left) → <strong>API</strong>.</li>
+        <li>Note your <strong>Project URL</strong> (looks like <code>https://xyzxyz.supabase.co</code>) and your <strong>anon public key</strong> (a long JWT string). You'll need both in step A-3.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">A-2</div><div class="step-lbl">Create the session table in Supabase</div></div>
+    <div class="step-body">
+      <p>The tracker stores everything in one row. You need one table with two columns.</p>
+      <ol class="steps">
+        <li>In your project dashboard, click <strong>SQL Editor</strong> in the left sidebar.</li>
+        <li>Click <strong>New query</strong>, paste the SQL below, and click <strong>Run</strong>.</li>
+      </ol>
+      <div class="code-wrap">
+        <div class="code-label">SQL — run once in the Supabase SQL Editor</div>
+        <div class="code-block"><span class="cm">-- Create the session table</span>
+<span class="ck">create table</span> sessions (
+  id    <span class="cs">text</span> <span class="ck">primary key</span>,
+  state <span class="cs">jsonb</span>
+);
+
+<span class="cm">-- Insert the initial row (tracker will update it later)</span>
+<span class="ck">insert into</span> sessions (id, state)
+<span class="ck">values</span> (<span class="cs">'shared-session'</span>, <span class="cs">'{}'</span>);
+
+<span class="cm">-- Enable Row Level Security but allow all reads and writes (like Firebase test mode)</span>
+<span class="ck">alter table</span> sessions <span class="ck">enable row level security</span>;
+
+<span class="ck">create policy</span> <span class="cs">"allow all"</span> <span class="ck">on</span> sessions
+  <span class="ck">for all using</span> (<span class="ck">true</span>) <span class="ck">with check</span> (<span class="ck">true</span>);
+
+<span class="cm">-- Enable realtime for this table</span>
+<span class="ck">alter publication</span> supabase_realtime <span class="ck">add table</span> sessions;</div>
+      </div>
+      <div class="callout ok">
+        <span class="ci">✓</span>
+        <span>The last line is critical — it enables Supabase Realtime so all viewers get pushed updates automatically when the table row changes.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">A-3</div><div class="step-lbl">Replace the Firebase block in the HTML</div></div>
+    <div class="step-body">
+      <p>Open <code>satellite_tracker_sharable.html</code> in a text editor. Find the block that starts with <code>// ═══ FIREBASE CONFIGURATION</code> and ends after the <code>startRealtimeListener</code> function — this is roughly lines 442–523. <strong>Delete that entire block</strong> and paste the following in its place:</p>
+      <div class="code-wrap">
+        <div class="code-label">Paste this to replace the Firebase block — fill in your URL and key</div>
+        <div class="code-block"><span class="cm">// ═══════════════════════════════════════════════════════════════════════════
+// SUPABASE CONFIGURATION — replace the two values below
+// ═══════════════════════════════════════════════════════════════════════════</span>
+<span class="ck">const</span> <span class="cn">SUPABASE_URL</span> = <span class="cs">"https://YOURPROJECT.supabase.co"</span>;
+<span class="ck">const</span> <span class="cn">SUPABASE_ANON_KEY</span> = <span class="cs">"YOUR_ANON_PUBLIC_KEY"</span>;
+<span class="ck">const</span> <span class="cn">SESSION_ID</span> = <span class="cs">'shared-session'</span>;
+
+<span class="ck">let</span> sbClient = <span class="ck">null</span>;
+<span class="ck">let</span> fbReady = <span class="ck">false</span>;
+
+<span class="ck">function</span> <span class="cf">isFirebaseConfigured</span>(){
+  <span class="ck">return</span> !<span class="cn">SUPABASE_URL</span>.includes(<span class="cs">'YOURPROJECT'</span>);
+}
+
+<span class="ck">async function</span> <span class="cf">initFirebase</span>(){
+  <span class="cf">setSaveStatus</span>(<span class="cs">'connecting'</span>);
+  <span class="ck">if</span>(!<span class="cf">isFirebaseConfigured</span>()){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SAVE] Local storage mode — no Supabase configured'</span>, <span class="cs">'lsave'</span>);
+    <span class="ck">return false</span>;
+  }
+  <span class="ck">try</span>{
+    <span class="cm">// Dynamically load the Supabase JS client</span>
+    <span class="ck">await</span> <span class="ck">new</span> Promise((resolve, reject) => {
+      <span class="ck">const</span> s = document.<span class="cf">createElement</span>(<span class="cs">'script'</span>);
+      s.src = <span class="cs">'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'</span>;
+      s.onload = resolve; s.onerror = reject;
+      document.head.<span class="cf">appendChild</span>(s);
+    });
+    sbClient = supabase.<span class="cf">createClient</span>(<span class="cn">SUPABASE_URL</span>, <span class="cn">SUPABASE_ANON_KEY</span>);
+    fbReady = <span class="ck">true</span>;
+    <span class="cf">setSaveStatus</span>(<span class="cs">'connected'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SUPABASE] Connected'</span>, <span class="cs">'lsave'</span>);
+    <span class="ck">await</span> <span class="cf">seedIfEmpty</span>();
+    <span class="cf">startRealtimeListener</span>();
+    <span class="ck">return true</span>;
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SUPABASE] Init failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+    <span class="ck">return false</span>;
+  }
+}
+
+<span class="ck">function</span> <span class="cf">startRealtimeListener</span>(){
+  <span class="ck">if</span>(!sbClient) <span class="ck">return</span>;
+  sbClient
+    .<span class="cf">channel</span>(<span class="cs">'session-changes'</span>)
+    .<span class="cf">on</span>(<span class="cs">'postgres_changes'</span>,
+      { event: <span class="cs">'UPDATE'</span>, schema: <span class="cs">'public'</span>, table: <span class="cs">'sessions'</span>, filter: <span class="cs">`id=eq.${SESSION_ID}`</span> },
+      (payload) => {
+        <span class="ck">const</span> data = payload.new.state;
+        <span class="ck">if</span>(data.savedAt && data.savedAt === window._lastSavedAt) <span class="ck">return</span>;
+        <span class="ck">if</span>(data.savedAt && data.savedAt > (window._lastSavedAt||<span class="cs">''</span>)){
+          <span class="cf">applyState</span>(data);
+          window._lastSavedAt = data.savedAt;
+          <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+          <span class="cf">addLog</span>(<span class="cs">`[LIVE] Synced — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+        }
+      }
+    )
+    .<span class="cf">subscribe</span>();
+}</div>
+      </div>
+      <p>Next, find the <code>saveNow()</code> function and replace the Firestore write block inside it. Find the lines that say <code>// Write to Firestore</code> through the closing <code>} else {</code> block and replace just that section:</p>
+      <div class="code-wrap">
+        <div class="code-label">Inside saveNow() — replace "Write to Firestore" block with this</div>
+        <div class="code-block"><span class="cm">// Write to Supabase</span>
+<span class="ck">if</span>(fbReady && sbClient){
+  <span class="ck">try</span>{
+    <span class="ck">const</span> { error } = <span class="ck">await</span> sbClient
+      .<span class="cf">from</span>(<span class="cs">'sessions'</span>)
+      .<span class="cf">update</span>({ state: state })
+      .<span class="cf">eq</span>(<span class="cs">'id'</span>, <span class="cn">SESSION_ID</span>);
+    <span class="ck">if</span>(error) <span class="ck">throw</span> error;
+    <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+    <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Saved to Supabase — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SUPABASE] Save failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+  }
+} <span class="ck">else</span> {
+  <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+  <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Saved locally — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+}</div>
+      </div>
+      <p>Finally, find <code>loadState()</code> and replace the <code>// Try Firestore first</code> block:</p>
+      <div class="code-wrap">
+        <div class="code-label">Inside loadState() — replace "Try Firestore first" block with this</div>
+        <div class="code-block"><span class="cm">// Try Supabase first</span>
+<span class="ck">if</span>(fbReady && sbClient){
+  <span class="ck">try</span>{
+    <span class="ck">const</span> { data, error } = <span class="ck">await</span> sbClient
+      .<span class="cf">from</span>(<span class="cs">'sessions'</span>)
+      .<span class="cf">select</span>(<span class="cs">'state'</span>)
+      .<span class="cf">eq</span>(<span class="cs">'id'</span>, <span class="cn">SESSION_ID</span>)
+      .<span class="cf">single</span>();
+    <span class="ck">if</span>(!error && data?.state && Object.<span class="cf">keys</span>(data.state).<span class="cf">length</span> > <span class="cn">0</span>){
+      <span class="cf">applyState</span>(data.state);
+      window._lastSavedAt = data.state.savedAt || <span class="cs">''</span>;
+      <span class="ck">return true</span>;
+    }
+  } <span class="ck">catch</span>(e){ console.<span class="cf">warn</span>(<span class="cs">'Supabase load failed:'</span>, e); }
+}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">A-4</div><div class="step-lbl">Host the file and you're done</div></div>
+    <div class="step-body">
+      <p>Supabase automatically allows requests from any origin (no domain whitelist step needed). Host your modified HTML file on Netlify Drop, GitHub Pages, or any static host — same as described in the Firebase guide. Share the URL. Done.</p>
+      <div class="callout ok">
+        <span class="ci">✓</span>
+        <span>When the tracker loads, you'll see <strong>Synced ✓</strong> in the header if Supabase connected successfully. All viewers receive live updates within ~1 second of any change.</span>
+      </div>
+    </div>
+  </div>
+
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       OPTION B — ABLY
+  ════════════════════════════════════════════════════════════════════ -->
+  <div class="section-head">
+    <div class="s-num p">B</div>
+    <div class="s-title p">Ably</div>
+    <div class="s-tag">ably.com · free tier · no database needed</div>
+  </div>
+
+  <div class="callout tip">
+    <span class="ci">ℹ</span>
+    <span><strong>Best choice if you don't want to manage a database at all.</strong> Ably is a pure real-time messaging service. The tracker publishes its state as a message on a channel; all other open browsers receive it immediately over a WebSocket. State is not persisted server-side — if all viewers close their tabs, the session resets. Pair this with the built-in Export XLSX feature to checkpoint your session.</span>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">B-1</div><div class="step-lbl">Create an Ably account and get an API key</div></div>
+    <div class="step-body">
+      <ol class="steps">
+        <li>Go to <strong>ably.com</strong> and sign up for a free account.</li>
+        <li>On the dashboard, click your default app (or create a new one named <code>orbital-tracker</code>).</li>
+        <li>Click <strong>API Keys</strong> in the left sidebar. You'll see a default key. Copy the full key string — it looks like <code>xVLRyA.AbCdEf:xxxxxxxxxxxxxxxx</code>.</li>
+      </ol>
+      <div class="callout warn">
+        <span class="ci">⚠</span>
+        <span>For a private session, using the API key directly in the browser is fine. For a public-facing deployment you'd normally use a token server, but for a tactical session with a known group this is acceptable.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">B-2</div><div class="step-lbl">Replace the Firebase block in the HTML</div></div>
+    <div class="step-body">
+      <p>Find the <code>// ═══ FIREBASE CONFIGURATION</code> block and delete everything through the end of <code>startRealtimeListener()</code>. Paste this in its place:</p>
+      <div class="code-wrap">
+        <div class="code-label">Paste this to replace the Firebase block</div>
+        <div class="code-block"><span class="cm">// ═══════════════════════════════════════════════════════════════════════════
+// ABLY CONFIGURATION — replace the value below with your API key
+// ═══════════════════════════════════════════════════════════════════════════</span>
+<span class="ck">const</span> <span class="cn">ABLY_API_KEY</span> = <span class="cs">"YOUR_ABLY_API_KEY_HERE"</span>;
+<span class="ck">const</span> <span class="cn">ABLY_CHANNEL</span> = <span class="cs">'orbital-tracker-session'</span>;
+
+<span class="ck">let</span> ablyClient = <span class="ck">null</span>;
+<span class="ck">let</span> ablyChannel = <span class="ck">null</span>;
+<span class="ck">let</span> fbReady = <span class="ck">false</span>;
+
+<span class="ck">function</span> <span class="cf">isFirebaseConfigured</span>(){
+  <span class="ck">return</span> !<span class="cn">ABLY_API_KEY</span>.includes(<span class="cs">'YOUR_ABLY'</span>);
+}
+
+<span class="ck">async function</span> <span class="cf">initFirebase</span>(){
+  <span class="cf">setSaveStatus</span>(<span class="cs">'connecting'</span>);
+  <span class="ck">if</span>(!<span class="cf">isFirebaseConfigured</span>()){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SAVE] Local storage mode — no Ably configured'</span>, <span class="cs">'lsave'</span>);
+    <span class="ck">return false</span>;
+  }
+  <span class="ck">try</span>{
+    <span class="ck">await</span> <span class="ck">new</span> Promise((resolve, reject) => {
+      <span class="ck">const</span> s = document.<span class="cf">createElement</span>(<span class="cs">'script'</span>);
+      s.src = <span class="cs">'https://cdn.ably.com/lib/ably.min-2.js'</span>;
+      s.onload = resolve; s.onerror = reject;
+      document.head.<span class="cf">appendChild</span>(s);
+    });
+    ablyClient = <span class="ck">new</span> Ably.Realtime({ key: <span class="cn">ABLY_API_KEY</span> });
+    <span class="ck">await</span> <span class="ck">new</span> Promise((resolve, reject) => {
+      ablyClient.connection.<span class="cf">once</span>(<span class="cs">'connected'</span>, resolve);
+      ablyClient.connection.<span class="cf">once</span>(<span class="cs">'failed'</span>, reject);
+    });
+    ablyChannel = ablyClient.channels.<span class="cf">get</span>(<span class="cn">ABLY_CHANNEL</span>);
+    fbReady = <span class="ck">true</span>;
+    <span class="cf">setSaveStatus</span>(<span class="cs">'connected'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[ABLY] Connected'</span>, <span class="cs">'lsave'</span>);
+    <span class="cm">// Ably has no persistent storage — skip seedIfEmpty, just load from localStorage</span>
+    <span class="ck">const</span> loaded = <span class="ck">await</span> <span class="cf">loadState</span>();
+    <span class="ck">if</span>(loaded && SATS.length > <span class="cn">0</span>){
+      <span class="cf">addLog</span>(<span class="cs">'[ABLY] Session restored from local storage'</span>, <span class="cs">'lsave'</span>);
+    }
+    <span class="cf">startRealtimeListener</span>();
+    <span class="ck">return true</span>;
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[ABLY] Init failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+    <span class="ck">return false</span>;
+  }
+}
+
+<span class="ck">function</span> <span class="cf">startRealtimeListener</span>(){
+  <span class="ck">if</span>(!ablyChannel) <span class="ck">return</span>;
+  ablyChannel.<span class="cf">subscribe</span>(<span class="cs">'state-update'</span>, (msg) => {
+    <span class="ck">const</span> data = msg.data;
+    <span class="ck">if</span>(data.savedAt && data.savedAt === window._lastSavedAt) <span class="ck">return</span>;
+    <span class="ck">if</span>(data.savedAt && data.savedAt > (window._lastSavedAt||<span class="cs">''</span>)){
+      <span class="cf">applyState</span>(data);
+      window._lastSavedAt = data.savedAt;
+      <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+      <span class="cf">addLog</span>(<span class="cs">`[LIVE] Synced — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+    }
+  });
+}</div>
+      </div>
+      <p>Now replace the cloud-write inside <code>saveNow()</code>:</p>
+      <div class="code-wrap">
+        <div class="code-label">Inside saveNow() — replace "Write to Firestore" block with this</div>
+        <div class="code-block"><span class="cm">// Publish to Ably channel</span>
+<span class="ck">if</span>(fbReady && ablyChannel){
+  <span class="ck">try</span>{
+    <span class="ck">await</span> ablyChannel.<span class="cf">publish</span>(<span class="cs">'state-update'</span>, state);
+    <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+    <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Published to Ably — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[ABLY] Publish failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+  }
+} <span class="ck">else</span> {
+  <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+  <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Saved locally — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+}</div>
+      </div>
+      <p>The <code>loadState()</code> function needs no changes — Ably doesn't store state, so it will naturally fall through to the localStorage fallback, which is correct behavior.</p>
+      <div class="callout warn">
+        <span class="ci">⚠</span>
+        <span><strong>Important:</strong> Because Ably is message-only (no persistence), viewers who join mid-session won't see the current state until the next save. The GM should click any satellite action after all viewers have loaded the page, which will broadcast the full state snapshot to everyone.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">B-3</div><div class="step-lbl">Host and share</div></div>
+    <div class="step-body">
+      <p>Host the file on any static host (Netlify Drop, GitHub Pages, etc.). No domain whitelisting needed — Ably accepts connections from any browser. Share the URL with your viewers.</p>
+      <div class="callout tip">
+        <span class="ci">ℹ</span>
+        <span>Use <strong>Export XLSX</strong> at the end of each session. Since Ably doesn't persist data server-side, the spreadsheet export is your session archive.</span>
+      </div>
+    </div>
+  </div>
+
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       OPTION C — POCKETBASE
+  ════════════════════════════════════════════════════════════════════ -->
+  <div class="section-head">
+    <div class="s-num t">C</div>
+    <div class="s-title t">PocketBase</div>
+    <div class="s-tag">pocketbase.io · self-hosted · full control</div>
+  </div>
+
+  <div class="callout tip">
+    <span class="ci">ℹ</span>
+    <span><strong>Best choice if you want zero third-party accounts and full data control.</strong> PocketBase is a single binary (one file, ~30 MB) that runs a database + real-time API on your own machine or server. It works on Windows, Mac, and Linux. If you're running this on a local network (e.g., a LAN party or classroom), you don't even need the internet — just run PocketBase on one machine and have viewers connect to that machine's IP.</span>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">C-1</div><div class="step-lbl">Download and run PocketBase</div></div>
+    <div class="step-body">
+      <ol class="steps">
+        <li>Go to <strong>pocketbase.io</strong> and download the binary for your operating system (Windows, macOS, or Linux). It's a single executable file, no installer.</li>
+        <li>Place it in a folder (e.g. <code>orbital-server/</code>) and open a terminal in that folder.</li>
+        <li>Run it:</li>
+      </ol>
+      <div class="code-wrap">
+        <div class="code-label">Terminal — start PocketBase</div>
+        <div class="code-block"><span class="cm"># Mac / Linux</span>
+./pocketbase serve
+
+<span class="cm"># Windows (in PowerShell)</span>
+.\pocketbase.exe serve</div>
+      </div>
+      <ol class="steps" start="4">
+        <li>PocketBase starts and prints: <code>Server started at http://127.0.0.1:8090</code></li>
+        <li>Open <strong>http://127.0.0.1:8090/_/</strong> in your browser to access the admin dashboard. Create an admin account on first load.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">C-2</div><div class="step-lbl">Create the sessions collection</div></div>
+    <div class="step-body">
+      <ol class="steps">
+        <li>In the PocketBase admin dashboard (<code>http://127.0.0.1:8090/_/</code>), click <strong>New collection</strong>.</li>
+        <li>Name it <code>sessions</code>, leave the type as <strong>Base collection</strong>.</li>
+        <li>Add one field: click <strong>New field</strong>, choose type <strong>JSON</strong>, name it <code>state</code>. Click <strong>Create</strong>.</li>
+        <li>Go to the <strong>API Rules</strong> tab for the collection. Set both <em>List/Search rule</em> and <em>Update rule</em> to empty (blank = allow everyone). Click <strong>Save</strong>.</li>
+        <li>Go to <strong>Collections → sessions</strong>, click <strong>+ New record</strong>, set the <code>id</code> field to <code>sharedsession</code> (PocketBase IDs don't allow hyphens), leave state as <code>{}</code>, and click <strong>Create</strong>. Note the actual generated ID — you'll need it in step C-3.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="ci">ℹ</span>
+        <span>To find the record ID: click the record in the admin dashboard. The ID is shown at the top and in the URL bar.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">C-3</div><div class="step-lbl">Replace the Firebase block in the HTML</div></div>
+    <div class="step-body">
+      <p>Find and delete the <code>// ═══ FIREBASE CONFIGURATION</code> block through the end of <code>startRealtimeListener()</code>, then paste this:</p>
+      <div class="code-wrap">
+        <div class="code-label">Paste this to replace the Firebase block</div>
+        <div class="code-block"><span class="cm">// ═══════════════════════════════════════════════════════════════════════════
+// POCKETBASE CONFIGURATION
+// ═══════════════════════════════════════════════════════════════════════════</span>
+<span class="ck">const</span> <span class="cn">PB_URL</span>       = <span class="cs">"http://127.0.0.1:8090"</span>;  <span class="cm">// Change to your server's IP if needed</span>
+<span class="ck">const</span> <span class="cn">PB_RECORD_ID</span> = <span class="cs">"PASTE_YOUR_RECORD_ID_HERE"</span>; <span class="cm">// From step C-2</span>
+
+<span class="ck">let</span> pbClient = <span class="ck">null</span>;
+<span class="ck">let</span> fbReady = <span class="ck">false</span>;
+
+<span class="ck">function</span> <span class="cf">isFirebaseConfigured</span>(){
+  <span class="ck">return</span> !<span class="cn">PB_RECORD_ID</span>.includes(<span class="cs">'PASTE_YOUR'</span>);
+}
+
+<span class="ck">async function</span> <span class="cf">initFirebase</span>(){
+  <span class="cf">setSaveStatus</span>(<span class="cs">'connecting'</span>);
+  <span class="ck">if</span>(!<span class="cf">isFirebaseConfigured</span>()){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[SAVE] Local storage mode — no PocketBase configured'</span>, <span class="cs">'lsave'</span>);
+    <span class="ck">return false</span>;
+  }
+  <span class="ck">try</span>{
+    <span class="ck">await</span> <span class="ck">new</span> Promise((resolve, reject) => {
+      <span class="ck">const</span> s = document.<span class="cf">createElement</span>(<span class="cs">'script'</span>);
+      s.src = <span class="cs">'https://cdn.jsdelivr.net/npm/pocketbase/dist/pocketbase.umd.js'</span>;
+      s.onload = resolve; s.onerror = reject;
+      document.head.<span class="cf">appendChild</span>(s);
+    });
+    pbClient = <span class="ck">new</span> PocketBase(<span class="cn">PB_URL</span>);
+    <span class="cm">// Quick connectivity check</span>
+    <span class="ck">await</span> pbClient.collection(<span class="cs">'sessions'</span>).<span class="cf">getOne</span>(<span class="cn">PB_RECORD_ID</span>);
+    fbReady = <span class="ck">true</span>;
+    <span class="cf">setSaveStatus</span>(<span class="cs">'connected'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[POCKETBASE] Connected'</span>, <span class="cs">'lsave'</span>);
+    <span class="ck">await</span> <span class="cf">seedIfEmpty</span>();
+    <span class="cf">startRealtimeListener</span>();
+    <span class="ck">return true</span>;
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[POCKETBASE] Init failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+    <span class="ck">return false</span>;
+  }
+}
+
+<span class="ck">function</span> <span class="cf">startRealtimeListener</span>(){
+  <span class="ck">if</span>(!pbClient) <span class="ck">return</span>;
+  pbClient.collection(<span class="cs">'sessions'</span>).<span class="cf">subscribe</span>(<span class="cn">PB_RECORD_ID</span>, (e) => {
+    <span class="ck">const</span> data = e.record.state;
+    <span class="ck">if</span>(data.savedAt && data.savedAt === window._lastSavedAt) <span class="ck">return</span>;
+    <span class="ck">if</span>(data.savedAt && data.savedAt > (window._lastSavedAt||<span class="cs">''</span>)){
+      <span class="cf">applyState</span>(data);
+      window._lastSavedAt = data.savedAt;
+      <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+      <span class="cf">addLog</span>(<span class="cs">`[LIVE] Synced — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+    }
+  });
+}</div>
+      </div>
+      <p>Replace the cloud-write inside <code>saveNow()</code>:</p>
+      <div class="code-wrap">
+        <div class="code-label">Inside saveNow() — replace "Write to Firestore" block with this</div>
+        <div class="code-block"><span class="cm">// Write to PocketBase</span>
+<span class="ck">if</span>(fbReady && pbClient){
+  <span class="ck">try</span>{
+    <span class="ck">await</span> pbClient.collection(<span class="cs">'sessions'</span>).<span class="cf">update</span>(<span class="cn">PB_RECORD_ID</span>, { state: state });
+    <span class="cf">setSaveStatus</span>(<span class="cs">'synced'</span>);
+    <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Saved to PocketBase — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+  } <span class="ck">catch</span>(e){
+    <span class="cf">setSaveStatus</span>(<span class="cs">'error'</span>);
+    <span class="cf">addLog</span>(<span class="cs">'[POCKETBASE] Save failed: '</span> + e.message, <span class="cs">'lrm'</span>);
+  }
+} <span class="ck">else</span> {
+  <span class="cf">setSaveStatus</span>(<span class="cs">'local'</span>);
+  <span class="cf">addLog</span>(<span class="cs">`[T${turn}] Saved locally — ${new Date().toLocaleTimeString()}`</span>, <span class="cs">'lsave'</span>);
+}</div>
+      </div>
+      <p>Replace the load block inside <code>loadState()</code>:</p>
+      <div class="code-wrap">
+        <div class="code-label">Inside loadState() — replace "Try Firestore first" block with this</div>
+        <div class="code-block"><span class="cm">// Try PocketBase first</span>
+<span class="ck">if</span>(fbReady && pbClient){
+  <span class="ck">try</span>{
+    <span class="ck">const</span> record = <span class="ck">await</span> pbClient.collection(<span class="cs">'sessions'</span>).<span class="cf">getOne</span>(<span class="cn">PB_RECORD_ID</span>);
+    <span class="ck">if</span>(record?.state && Object.<span class="cf">keys</span>(record.state).<span class="cf">length</span> > <span class="cn">0</span>){
+      <span class="cf">applyState</span>(record.state);
+      window._lastSavedAt = record.state.savedAt || <span class="cs">''</span>;
+      <span class="ck">return true</span>;
+    }
+  } <span class="ck">catch</span>(e){ console.<span class="cf">warn</span>(<span class="cs">'PocketBase load failed:'</span>, e); }
+}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><div class="step-n">C-4</div><div class="step-lbl">Make PocketBase accessible to other devices</div></div>
+    <div class="step-body">
+      <p>By default PocketBase only listens on <code>127.0.0.1</code> (your machine only). To let other devices connect:</p>
+      <div class="code-wrap">
+        <div class="code-label">Terminal — bind to all network interfaces</div>
+        <div class="code-block"><span class="cm"># Mac / Linux</span>
+./pocketbase serve --http=0.0.0.0:8090
+
+<span class="cm"># Windows</span>
+.\pocketbase.exe serve --http=0.0.0.0:8090</div>
+      </div>
+      <p>Then update <code>PB_URL</code> in the HTML from <code>127.0.0.1</code> to your machine's local IP address (e.g. <code>192.168.1.42</code>). Viewers on the same network open the hosted HTML file and point at your machine's PocketBase server.</p>
+      <div class="callout warn">
+        <span class="ci">⚠</span>
+        <span>If you want viewers over the internet (not just your LAN), you'll need to either expose port 8090 on your router, use a tunnel tool like <strong>ngrok</strong> (<code>ngrok http 8090</code>), or deploy PocketBase to a cheap VPS (Fly.io, Render, or Railway all have free tiers).</span>
+      </div>
+      <div class="callout ok">
+        <span class="ci">✓</span>
+        <span>For a LAN game session (everyone in the same room or on the same Wi-Fi), PocketBase on your laptop is the simplest possible setup — no internet, no accounts, no cloud costs, full real-time sync.</span>
+      </div>
+    </div>
+  </div>
+
+
+  <hr class="divider">
+
+  <!-- QUICK REFERENCE -->
+  <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--hint);letter-spacing:.18em;text-transform:uppercase;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid var(--border);">Quick reference — what to edit and where</div>
+
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>What to change</th>
+        <th>Where in the file</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Entire Firebase init block</td>
+        <td>Search <code>FIREBASE CONFIGURATION</code></td>
+        <td>Delete from that comment through end of <code>startRealtimeListener()</code></td>
+      </tr>
+      <tr>
+        <td>Cloud write in <code>saveNow()</code></td>
+        <td>Search <code>// Write to Firestore</code></td>
+        <td>Replace the <code>if(fbReady && db)</code> block and its <code>else</code></td>
+      </tr>
+      <tr>
+        <td>Cloud load in <code>loadState()</code></td>
+        <td>Search <code>// Try Firestore first</code></td>
+        <td>Replace the <code>if(fbReady && db)</code> block only — keep the localStorage fallback below it</td>
+      </tr>
+      <tr>
+        <td>Nothing else</td>
+        <td>—</td>
+        <td>All satellite logic, UI, map, timer, export — untouched</td>
+      </tr>
+    </tbody>
+  </table>
+
+</main>
+
+<footer>
+  <span>ORBITAL TRACKER // ALTERNATIVE BACKENDS GUIDE</span>
+  <span>Supabase · Ably · PocketBase</span>
+</footer>
+
+</body>
+</html>
